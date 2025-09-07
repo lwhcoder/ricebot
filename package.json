@@ -1,0 +1,27 @@
+{
+  "dependencies": {
+    "@discordjs/voice": "^0.19.0",
+    "@types/node-fetch": "^2.6.13",
+    "discord.js": "^14.21.0",
+    "node-fetch": "^3.3.2",
+    "play-dl": "^1.9.7",
+    "typescript": "^5.8.3"
+  },
+  "scripts": {
+    "build": "tsc --project tsconfig.json",
+    "start": "bun run build && bun run src/index.ts",
+    "dev": "bun run src/index.ts",
+    "commands": "bun run src/utils/deploy-commands.ts",
+    "lint": "bun run eslint . --ext .ts,.tsx"
+  },
+  "name": "discord-bot",
+  "module": "src/index.ts",
+  "type": "module",
+  "private": true,
+  "devDependencies": {
+    "@types/bun": "latest"
+  },
+  "peerDependencies": {
+    "typescript": "^5"
+  }
+}
