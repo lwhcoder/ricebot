@@ -42,7 +42,12 @@ export const logEventToFile = async (eventType: string, data: any) =>{
 }
 
 const client: CustomClient = new Client({ 
-    intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers] 
+    intents: [
+        GatewayIntentBits.Guilds, 
+        GatewayIntentBits.GuildMembers,
+        GatewayIntentBits.GuildMessages,
+        GatewayIntentBits.MessageContent
+    ] 
 }) as CustomClient;
 
 client.commands = new Collection<any, any>();

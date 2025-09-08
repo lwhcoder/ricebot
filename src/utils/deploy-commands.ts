@@ -48,24 +48,27 @@ for (const folder of commandFolders) {
 
 console.log(`Total commands loaded: ${commands.length}`);
 
-const rest = new REST({ version: '10' }).setToken(config.token);
+const rest = new REST({ version: '10', timeout: 30000 }).setToken(config.token);
 
 (async () => {
     try {
         console.log('Wiping all existing guild commands...');
-        await rest.put(
+        const wipeResult = await rest.put(
             Routes.applicationGuildCommands(config.clientId, config.guildId),
-            { body: [] } // wipe first
+            { body: [] }
         );
+        console.log(`✓ Wiped ${Array.isArray(wipeResult) ? wipeResult.length : 0} commands`);
 
         console.log('Registering fresh commands...');
-        await rest.put(
+        const result = await rest.put(
             Routes.applicationGuildCommands(config.clientId, config.guildId),
             { body: commands }
         );
 
-        console.log('✅ Successfully reloaded all application (/) commands.');
+        console.log(`✅ Successfully registered ${Array.isArray(result) ? result.length : 0} application (/) commands.`);
+        process.exit(0);
     } catch (error) {
-        console.error(error);
+        console.error('❌ Error deploying commands:', error);
+        process.exit(1);
     }
 })();
