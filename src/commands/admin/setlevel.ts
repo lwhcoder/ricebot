@@ -1,5 +1,5 @@
 import { SlashCommandBuilder, EmbedBuilder, ChatInputCommandInteraction, PermissionFlagsBits } from 'discord.js';
-import { levelingSystem } from '../../utils/leveling';
+import { levelingSystem } from '../../utils/leveling-new';
 
 export default {
     data: new SlashCommandBuilder()
@@ -34,30 +34,34 @@ export default {
 
         // Calculate XP for the new level
         const newXP = levelingSystem.calculateXPForLevel(newLevel);
-        const updatedUser = levelingSystem.setUserXP(targetUser.id, interaction.guild.id, newXP);
+        const updatedUser = await levelingSystem.setUserXP(targetUser.id, interaction.guild.id, newXP);
 
         const embed = new EmbedBuilder()
-            .setColor(0x00ff00)
+            .setColor(0x6366f1) // Modern indigo
             .setTitle('✅ Level Updated')
-            .setDescription(`Successfully updated **${targetUser.tag}**'s level!`)
+            .setDescription(`Successfully updated **${member.displayName}**'s level!`)
             .addFields(
                 {
-                    name: 'New Level',
-                    value: `${updatedUser.level}`,
+                    name: '🏆 New Level',
+                    value: `**${updatedUser.level}**`,
                     inline: true
                 },
                 {
-                    name: 'New XP',
-                    value: `${updatedUser.xp.toLocaleString()}`,
+                    name: '✨ New XP',
+                    value: `**${updatedUser.xp.toLocaleString()}**`,
                     inline: true
                 },
                 {
-                    name: 'Updated by',
-                    value: `${interaction.user.tag}`,
+                    name: '👮 Updated by',
+                    value: `${interaction.user.displayName}`,
                     inline: true
                 }
             )
-            .setThumbnail(targetUser.displayAvatarURL({ extension: 'png' }))
+            .setThumbnail(targetUser.displayAvatarURL({ extension: 'png', size: 256 }))
+            .setFooter({ 
+                text: `Level modification in ${interaction.guild.name}`,
+                iconURL: interaction.guild.iconURL({ extension: 'png' }) || undefined
+            })
             .setTimestamp();
 
         await interaction.reply({ embeds: [embed] });

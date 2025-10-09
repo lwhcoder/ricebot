@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Client, Collection, GatewayIntentBits } from 'discord.js';
+import { logger } from './utils/logger';
+
 const token = process.env.BOT_TOKEN 
 
 interface CustomClient extends Client<boolean> {
@@ -24,21 +26,15 @@ const asciiPanel = (title: string, lines: string[], bold = false) => {
 	}
 	console.log(`${purple}╚${border}╝${reset}\n`);
 }
-
-export const logEventToFile = async (eventType: string, data: any) =>{
-	const logPath = path.join(__dirname, './data/logs/bot-events-log.json');
-	let logs = [];
-	try {
-		if (fs.existsSync(logPath)) {
-			logs = JSON.parse(fs.readFileSync(logPath, 'utf8'));
-		}
-	} catch (e) { logs = []; }
-	logs.push({
-		timestamp: new Date().toISOString(),
-		event: eventType,
-		...data
+export const logEventToFile = async (eventType: string, data: any) => {
+	// Deprecated - now using SQLite logging
+	await logger.logEvent({
+		eventType,
+		userId: data.user?.id,
+		guildId: data.guildId,
+		channelId: data.channelId,
+		data
 	});
-	fs.writeFileSync(logPath, JSON.stringify(logs, null, 2));
 }
 
 const client: CustomClient = new Client({ 
@@ -107,27 +103,34 @@ client.on('guildMemberRemove', async (member) => {
 
     // Create an embed message
     const embed = {
-        color: 0xff3333, // Aesthetic red color
-        title: 'Goodbye!',
-        description: `We're sad to see you go, **${member.user.tag}**. 😢`,
+        color: 0xf87171, // Modern red color
+        title: '👋 Goodbye',
+        description: `**${member.displayName}** has left the server. We'll miss you! 😢`,
         thumbnail: {
-			url: member.user.displayAvatarURL({ extension: 'gif' }),
+			url: member.user.displayAvatarURL({ extension: 'png' }),
         },
         fields: [
             {
-                name: 'Username',
+                name: '👤 Member',
                 value: member.user.tag,
                 inline: true,
             },
             {
-                name: 'Left On',
-                value: `<t:${Math.floor(Date.now() / 1000)}:F>`, // Discord timestamp format
+                name: '📅 Left On',
+                value: `<t:${Math.floor(Date.now() / 1000)}:R>`,
                 inline: true,
             },
+            {
+                name: '👥 Member Count',
+                value: `${member.guild.memberCount}`,
+                inline: true,
+            }
         ],
         footer: {
-            text: 'We hope to see you again!',
+            text: 'Thanks for being part of our community!',
+            iconURL: member.guild.iconURL({ extension: 'png' }) || undefined
         },
+        timestamp: new Date().toISOString()
     };
 
     // Send the embed message to the channel
@@ -138,14 +141,8 @@ client.on('guildMemberRemove', async (member) => {
         `User: ${member.user.tag}`,
         `Guild: ${member.guild.name}`
     ], true);
-    logEventToFile('member_leave', {
-        user: {
-            id: member.user.id,
-            tag: member.user.tag
-        },
-        guild: member.guild.name,
-        guildId: member.guild.id
-    });
+    
+    await logger.logMemberLeave(member.id, member.guild.id, member.user.tag);
 });
 
 client.on('guildMemberAdd', async (member) => {
@@ -158,27 +155,34 @@ client.on('guildMemberAdd', async (member) => {
 
     // Create an embed message
     const embed = {
-        color: 0xbb33ff, // Aesthetic purple color
-        title: 'Welcome to the Server!',
-        description: `Hello, **${member.user.tag}**! We're so glad to have you here! 🎉`,
+        color: 0x6366f1, // Modern indigo
+        title: '🎉 Welcome!',
+        description: `Hey **${member.displayName}**! Welcome to **${member.guild.name}**! 🚀`,
         thumbnail: {
-            url: member.user.displayAvatarURL({ extension: 'gif' }),
+            url: member.user.displayAvatarURL({ extension: 'png' }),
         },
         fields: [
             {
-                name: 'Username',
-                value: member.user.tag,
+                name: '👤 Member',
+                value: `<@${member.id}>`,
                 inline: true,
             },
             {
-                name: 'Join Date',
-                value: `<t:${Math.floor(member.joinedTimestamp! / 1000)}:F>`, // Discord timestamp format
+                name: '📅 Joined',
+                value: `<t:${Math.floor(member.joinedTimestamp! / 1000)}:R>`,
                 inline: true,
             },
+            {
+                name: '👥 Member Count',
+                value: `${member.guild.memberCount}`,
+                inline: true,
+            }
         ],
         footer: {
-            text: 'Enjoy your stay!',
+            text: 'Hope you enjoy your stay!',
+            iconURL: member.guild.iconURL({ extension: 'png' }) || undefined
         },
+        timestamp: new Date().toISOString()
     };
 
     // Send the embed message to the channel
@@ -189,32 +193,24 @@ client.on('guildMemberAdd', async (member) => {
         `User: ${member.user.tag}`,
         `Guild: ${member.guild.name}`
     ], true);
-    logEventToFile('member_join', {
-        user: {
-            id: member.user.id,
-            tag: member.user.tag
-        },
-        guild: member.guild.name,
-        guildId: member.guild.id
-    });
+    
+    await logger.logMemberJoin(member.id, member.guild.id, member.user.tag);
 });
 client.on('interactionCreate', async (interaction) => {
 	if (!interaction.isChatInputCommand()) return;
+	
 	asciiPanel('Command Used', [
 		`User: ${interaction.user.tag}`,
 		`Command: /${interaction.commandName}`,
 		`Guild: ${interaction.guild?.name || 'DM'}`
 	], true);
-	logEventToFile('command', {
-		user: {
-			id: interaction.user.id,
-			tag: interaction.user.tag
-		},
-		command: interaction.commandName,
-		guild: interaction.guild?.name || null,
-		guildId: interaction.guild?.id || null,
-		channelId: interaction.channelId
-	});
+	
+	await logger.logCommand(
+		interaction.user.id,
+		interaction.commandName,
+		interaction.guild?.id,
+		interaction.channelId
+	);
 });
 
 client.on('guildMemberAdd', member => {
@@ -222,14 +218,7 @@ client.on('guildMemberAdd', member => {
 		`User: ${member.user.tag}`,
 		`Guild: ${member.guild.name}`
 	], true);
-	logEventToFile('member_join', {
-		user: {
-			id: member.user.id,
-			tag: member.user.tag
-		},
-		guild: member.guild.name,
-		guildId: member.guild.id
-	});
+	// Logging is handled in the main guildMemberAdd event above
 });
 
 client.on('guildMemberRemove', member => {
@@ -237,17 +226,10 @@ client.on('guildMemberRemove', member => {
 		`User: ${member.user.tag}`,
 		`Guild: ${member.guild.name}`
 	], true);
-	logEventToFile('member_leave', {
-		user: {
-			id: member.user.id,
-			tag: member.user.tag
-		},
-		guild: member.guild.name,
-		guildId: member.guild.id
-	});
+	// Logging is handled in the main guildMemberRemove event above
 });
 
-client.on('guildMemberUpdate', (oldMember, newMember) => {
+client.on('guildMemberUpdate', async (oldMember, newMember) => {
 	// Role changes
 	const oldRoles = new Set(oldMember.roles.cache.map(r => r.id));
 	const newRoles = new Set(newMember.roles.cache.map(r => r.id));
@@ -259,16 +241,14 @@ client.on('guildMemberUpdate', (oldMember, newMember) => {
 			`Added: ${added.join(', ') || 'None'}`,
 			`Removed: ${removed.join(', ') || 'None'}`
 		], true);
-		logEventToFile('role_update', {
-			user: {
-				id: newMember.user.id,
-				tag: newMember.user.tag
-			},
-			guild: newMember.guild.name,
-			guildId: newMember.guild.id,
-			addedRoles: added,
-			removedRoles: removed
-		});
+		
+		await logger.logRoleUpdate(
+			newMember.id,
+			newMember.guild.id,
+			newMember.user.tag,
+			added,
+			removed
+		);
 	}
 });
 

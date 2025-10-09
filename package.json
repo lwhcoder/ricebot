@@ -5,14 +5,20 @@
     "discord.js": "^14.21.0",
     "node-fetch": "^3.3.2",
     "play-dl": "^1.9.7",
-    "typescript": "^5.8.3"
+    "typescript": "^5.8.3",
+    "drizzle-orm": "^0.33.0",
+    "drizzle-kit": "^0.24.0"
   },
   "scripts": {
     "build": "tsc --project tsconfig.json",
     "start": "bun run build && bun run src/index.ts",
     "dev": "bun run src/index.ts",
     "commands": "bun run src/utils/deploy-commands.ts",
-    "lint": "bun run eslint . --ext .ts,.tsx"
+    "lint": "bun run eslint . --ext .ts,.tsx",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "bun run src/database/migrate.ts",
+    "db:migrate-data": "bun run src/database/migrate-data.ts",
+    "db:studio": "drizzle-kit studio"
   },
   "name": "discord-bot",
   "module": "src/index.ts",

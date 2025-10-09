@@ -1,5 +1,5 @@
 import { Events, Message } from 'discord.js';
-import { levelingSystem } from '../utils/leveling';
+import { levelingSystem } from '../utils/leveling-new';
 
 export default {
     name: Events.MessageCreate,

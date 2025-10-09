@@ -1,0 +1,22 @@
+#!/bin/bash
+
+# Check if folder path is provided
+if [ $# -eq 0 ]; then
+    echo "Usage: $0 <folder_path>"
+    exit 1
+fi
+
+FOLDER_PATH="$1"
+
+# Check if the provided path exists and is a directory
+if [ ! -d "$FOLDER_PATH" ]; then
+    echo "Error: '$FOLDER_PATH' is not a valid directory"
+    exit 1
+fi
+
+echo "Removing all .js files from '$FOLDER_PATH' (excluding node_modules and drizzle folders)..."
+
+# Find and remove all .js files, excluding node_modules and drizzle directories
+find "$FOLDER_PATH" -name "*.js" -not -path "*/node_modules/*" -not -path "*/drizzle/*" -type f -delete
+
+echo "Done! All .js files have been removed (excluding node_modules and drizzle folders)."
