@@ -1,74 +1,152 @@
-import { REST, Routes, SlashCommandBuilder } from 'discord.js';
+import { REST, Routes } from 'discord.js';
 import fs from 'fs';
 import path from 'path';
+
 const config = {
     clientId: process.env.CLIENT_ID as string,
     guildId: process.env.GUILD_ID as string,
     token: process.env.BOT_TOKEN as string
-}
+};
 
-const commands: any[] = [];
-const foldersPath = path.join(__dirname, '../commands');
-const commandFolders = fs.readdirSync(foldersPath);
+async function deployCommands() {
+    const commands: any[] = [];
+    const foldersPath = path.join(__dirname, '../commands');
+    const commandFolders = fs.readdirSync(foldersPath);
 
-console.log('Starting to load commands...');
+    console.log('🚀 Starting command deployment...\n');
 
-for (const folder of commandFolders) {
-    const commandsPath = path.join(foldersPath, folder);
-    const commandFiles = fs.readdirSync(commandsPath).filter(file => file.endsWith('.ts') || file.endsWith('.js'));
-    
-    console.log(`Loading commands from folder: ${folder}`);
-    
-    for (const file of commandFiles) {
-        const filePath = path.join(commandsPath, file);
-        try {
-            const imported = require(filePath);
-            const command = imported.default || imported;
-            
-            if ('data' in command && 'execute' in command) {
-                if (command.data instanceof SlashCommandBuilder) {
-                    // Remove any default_member_permissions just in case
-                    if ('default_member_permissions' in command.data) {
-                        // @ts-ignore
-                        delete command.data.default_member_permissions;
-                    }
-                    commands.push(command.data.toJSON());
-                    console.log(`✓ Loaded command: ${command.data.name}`);
+    for (const folder of commandFolders) {
+        const commandsPath = path.join(foldersPath, folder);
+        const commandFiles = fs.readdirSync(commandsPath).filter(file => 
+            file.endsWith('.ts') && !file.includes('-old') && !file.includes('.test.')
+        );
+        
+        console.log(`📁 Loading commands from ${folder}/`);
+        
+        for (const file of commandFiles) {
+            const filePath = path.join(commandsPath, file);
+            try {
+                // Use require for CommonJS compatibility
+                delete require.cache[require.resolve(filePath)];
+                const imported = require(filePath);
+                const command = imported.default || imported;
+                
+                if ('data' in command && 'execute' in command) {
+                    const commandData = command.data.toJSON();
+                    commands.push(commandData);
+                    console.log(`  ✅ ${command.data.name}`);
                 } else {
-                    console.log(`✗ Command at ${filePath} does not have a valid SlashCommandBuilder`);
+                    console.log(`  ❌ ${file} - Invalid command structure`);
                 }
-            } else {
-                console.log(`✗ Command at ${filePath} is missing required "data" or "execute" property`);
+            } catch (error: any) {
+                console.log(`  ❌ ${file} - Error: ${error?.message || 'Unknown error'}`);
             }
-        } catch (error) {
-            console.error(`Error loading command at ${filePath}:`, error);
         }
     }
-}
 
-console.log(`Total commands loaded: ${commands.length}`);
+    console.log(`\n📊 Total commands loaded: ${commands.length}`);
 
-const rest = new REST({ version: '10', timeout: 30000 }).setToken(config.token);
+    // Check for duplicates
+    const commandNames = commands.map(cmd => cmd.name);
+    const duplicates = commandNames.filter((name, index) => commandNames.indexOf(name) !== index);
+    
+    if (duplicates.length > 0) {
+        console.error(`❌ Duplicate command names found: ${[...new Set(duplicates)].join(', ')}`);
+        process.exit(1);
+    }
 
-(async () => {
+    // Create REST instance with better timeout settings
+    const rest = new REST({ 
+        version: '10',
+        timeout: 60000, // 60 seconds timeout
+        retries: 3
+    }).setToken(config.token);
+
     try {
-        console.log('Wiping all existing guild commands...');
-        const wipeResult = await rest.put(
+        console.log('\n🧹 Clearing existing commands...');
+        
+        // Add timeout wrapper for clearing commands
+        const clearPromise = rest.put(
             Routes.applicationGuildCommands(config.clientId, config.guildId),
             { body: [] }
         );
-        console.log(`✓ Wiped ${Array.isArray(wipeResult) ? wipeResult.length : 0} commands`);
+        
+        const clearResult = await Promise.race([
+            clearPromise,
+            new Promise((_, reject) => 
+                setTimeout(() => reject(new Error('Clear operation timed out after 30 seconds')), 30000)
+            )
+        ]);
+        
+        console.log('✅ Existing commands cleared');
 
-        console.log('Registering fresh commands...');
-        const result = await rest.put(
+        console.log('📤 Deploying new commands...');
+        
+        // Add timeout wrapper for deploying commands
+        const deployPromise = rest.put(
             Routes.applicationGuildCommands(config.clientId, config.guildId),
             { body: commands }
         );
+        
+        const result = await Promise.race([
+            deployPromise,
+            new Promise((_, reject) => 
+                setTimeout(() => reject(new Error('Deploy operation timed out after 60 seconds')), 60000)
+            )
+        ]) as any[];
 
-        console.log(`✅ Successfully registered ${Array.isArray(result) ? result.length : 0} application (/) commands.`);
-        process.exit(0);
-    } catch (error) {
-        console.error('❌ Error deploying commands:', error);
+        console.log(`\n✅ Successfully deployed ${result.length} slash commands!`);
+        
+        // List deployed commands (limit output to prevent spam)
+        console.log('\n📋 Deployed commands:');
+        commands.forEach((cmd, index) => {
+            if (index < 10) {
+                console.log(`  • /${cmd.name} - ${cmd.description}`);
+            } else if (index === 10) {
+                console.log(`  ... and ${commands.length - 10} more commands`);
+            }
+        });
+
+        console.log('\n🎉 Command deployment completed successfully!');
+
+    } catch (error: any) {
+        console.error('\n❌ Error deploying commands:');
+        
+        if (error.message.includes('timed out')) {
+            console.error('The operation timed out. This might be due to:');
+            console.error('  • Discord API being slow or unresponsive');
+            console.error('  • Network connectivity issues');
+            console.error('  • Too many commands being deployed at once');
+            console.error('\nTry running the command again in a few minutes.');
+        } else if (error.code === 50035) {
+            console.error('Invalid command data detected:');
+            console.error('  • Check for duplicate command names');
+            console.error('  • Verify all commands have valid structure');
+            console.error('  • Ensure descriptions are not too long');
+        } else if (error.code === 50001) {
+            console.error('Missing access - check bot token and permissions');
+        } else if (error.code === 429) {
+            console.error('Rate limited - wait a few minutes before trying again');
+        } else {
+            console.error('Details:', error.message);
+            if (error.code) {
+                console.error('Error code:', error.code);
+            }
+        }
+        
         process.exit(1);
     }
-})();
+}
+
+// Add process handlers for graceful shutdown
+process.on('SIGINT', () => {
+    console.log('\n\n⚠️ Deployment interrupted by user');
+    process.exit(1);
+});
+
+process.on('SIGTERM', () => {
+    console.log('\n\n⚠️ Deployment terminated');
+    process.exit(1);
+});
+
+deployCommands();

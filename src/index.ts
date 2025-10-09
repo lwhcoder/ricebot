@@ -42,7 +42,8 @@ const client: CustomClient = new Client({
         GatewayIntentBits.Guilds, 
         GatewayIntentBits.GuildMembers,
         GatewayIntentBits.GuildMessages,
-        GatewayIntentBits.MessageContent
+        GatewayIntentBits.MessageContent,
+        GatewayIntentBits.GuildMessageReactions
     ] 
 }) as CustomClient;
 

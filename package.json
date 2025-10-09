@@ -1,24 +1,30 @@
 {
   "dependencies": {
     "@discordjs/voice": "^0.19.0",
+    "@libsql/client": "^0.15.15",
     "@types/node-fetch": "^2.6.13",
     "discord.js": "^14.21.0",
+    "drizzle-kit": "^0.24.0",
+    "drizzle-orm": "^0.33.0",
     "node-fetch": "^3.3.2",
     "play-dl": "^1.9.7",
-    "typescript": "^5.8.3",
-    "drizzle-orm": "^0.33.0",
-    "drizzle-kit": "^0.24.0"
+    "typescript": "^5.8.3"
   },
   "scripts": {
     "build": "tsc --project tsconfig.json",
-    "start": "bun run build && bun run src/index.ts",
+    "start": "bun run build && bun run build/src/index.js",
     "dev": "bun run src/index.ts",
     "commands": "bun run src/utils/deploy-commands.ts",
+    "commands:debug": "bun run src/utils/deploy-commands-new.ts",
     "lint": "bun run eslint . --ext .ts,.tsx",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "bun run src/database/migrate.ts",
     "db:migrate-data": "bun run src/database/migrate-data.ts",
-    "db:studio": "drizzle-kit studio"
+    "db:studio": "drizzle-kit studio",
+    "logs": "bun run src/utils/log-viewer.ts",
+    "logs:stats": "bun run src/utils/log-viewer.ts --stats",
+    "logs:commands": "bun run src/utils/log-viewer.ts --type command",
+    "logs:moderation": "bun run src/utils/log-viewer.ts --type warn"
   },
   "name": "discord-bot",
   "module": "src/index.ts",

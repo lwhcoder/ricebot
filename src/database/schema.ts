@@ -63,6 +63,19 @@ export const eventLogs = sqliteTable('event_logs', {
   createdAt: integer('created_at', { mode: 'timestamp' }).default(sql`(unixepoch())`).notNull(),
 });
 
+// Reaction roles table
+export const reactionRoles = sqliteTable('reaction_roles', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  guildId: text('guild_id').notNull(),
+  channelId: text('channel_id').notNull(),
+  messageId: text('message_id').notNull(),
+  emoji: text('emoji').notNull(), // Either unicode emoji or custom emoji ID
+  roleId: text('role_id').notNull(),
+  createdAt: integer('created_at', { mode: 'timestamp' }).default(sql`(unixepoch())`).notNull(),
+}, (table) => ({
+  messageEmojiUnique: unique().on(table.messageId, table.emoji)
+}));
+
 // Export types for use in application
 export type UserLevel = typeof userLevels.$inferSelect;
 export type NewUserLevel = typeof userLevels.$inferInsert;
@@ -74,3 +87,5 @@ export type UserWarning = typeof userWarnings.$inferSelect;
 export type NewUserWarning = typeof userWarnings.$inferInsert;
 export type EventLog = typeof eventLogs.$inferSelect;
 export type NewEventLog = typeof eventLogs.$inferInsert;
+export type ReactionRole = typeof reactionRoles.$inferSelect;
+export type NewReactionRole = typeof reactionRoles.$inferInsert;
