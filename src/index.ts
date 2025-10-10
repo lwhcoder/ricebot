@@ -2,8 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Client, Collection, GatewayIntentBits } from 'discord.js';
 import { logger } from './utils/logger';
+import { SERVER_CONFIG, getChannel } from './config/server';
 
-const token = process.env.BOT_TOKEN 
+const token = process.env.BOT_TOKEN;
 
 interface CustomClient extends Client<boolean> {
 	commands: Collection<any, any>;
@@ -11,14 +12,14 @@ interface CustomClient extends Client<boolean> {
 
 
 const asciiPanel = (title: string, lines: string[], bold = false) => {
-	// Purple: \x1b[38;2;187;51;255m (bright purple), Bold: \x1b[1m, Reset: \x1b[0m
+	// Purple for private server branding
 	const purple = '\x1b[38;2;187;51;255m';
 	const reset = '\x1b[0m';
 	const boldStart = '\x1b[1m';
 	const boldEnd = '\x1b[0m';
 	const width = Math.max(title.length, ...lines.map(l => l.length)) + 4;
 	const border = '═'.repeat(width - 2);
-	console.log(`ex\n${purple}╔${border}╗${reset}`);
+	console.log(`\n${purple}╔${border}╗${reset}`);
 	console.log(`║ ${purple}${bold ? boldStart : ''}${title.padEnd(width - 3)}${bold ? boldEnd : ''}${reset}║`);
 	console.log(`${purple}╠${border}╣${reset}`);
 	for (const line of lines) {
@@ -72,10 +73,11 @@ for (const folder of commandFolders) {
 		}
 	}
 }
-asciiPanel('Discord Bot Status', [
+asciiPanel('Private Server Bot', [
 	'Loaded Commands:',
 	...loadedCommands.map(cmd => `• /${cmd}`),
 	'',
+	`Server: ${SERVER_CONFIG.INFO.NAME}`,
 	'Bot is starting...'
 ]);
 
@@ -95,10 +97,10 @@ for (const file of eventFiles) {
 	}
 }
 client.on('guildMemberRemove', async (member) => {
-    // Define the channel ID where the leave message should be sent
-    const leaveChannelId = '1397002280787644557'; // Replace with your channel ID
-	console.log(member)
-    // Fetch the channel
+    // Use configured leave channel
+    const leaveChannelId = getChannel('GOODBYE');
+    if (!leaveChannelId) return; // Skip if no channel configured
+	
     const channel = member.guild.channels.cache.get(leaveChannelId);
     if (!channel || !channel.isTextBased()) return;
 
@@ -147,10 +149,10 @@ client.on('guildMemberRemove', async (member) => {
 });
 
 client.on('guildMemberAdd', async (member) => {
-    // Define the channel ID where the welcome message should be sent
-    const welcomeChannelId = '1397002239243194460'; // Replace with your channel ID
-	console.log(member)
-    // Fetch the channel
+    // Use configured welcome channel
+    const welcomeChannelId = getChannel('WELCOME');
+    if (!welcomeChannelId) return; // Skip if no channel configured
+	
     const channel = member.guild.channels.cache.get(welcomeChannelId);
     if (!channel || !channel.isTextBased()) return;
 
