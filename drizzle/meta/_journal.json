@@ -15,6 +15,13 @@
       "when": 1759969817171,
       "tag": "0001_gray_purifiers",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1760199139678,
+      "tag": "0002_spicy_masque",
+      "breakpoints": true
     }
   ]
 }

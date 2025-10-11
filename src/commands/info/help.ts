@@ -30,7 +30,10 @@ export default {
                 fun: { emoji: '🎮', description: 'Entertainment and game commands' },
                 utility: { emoji: '🛠️', description: 'Helpful tools and server management utilities' },
                 admin: { emoji: '👮', description: 'Moderation and administration commands' },
-                server: { emoji: '📝', description: 'Server-specific features and settings' }
+                server: { emoji: '📝', description: 'Server-specific features and settings' },
+                giveaway: { emoji: '🎉', description: 'Create and manage giveaways' },
+                bug: { emoji: '🐛', description: 'Report and manage bug reports' },
+                ticket: { emoji: '🎫', description: 'Support ticket system' }
             };
 
             for (const category of categoryFolders) {
